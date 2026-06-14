@@ -1,0 +1,255 @@
+{% extends "layout.html" %}
+{% block title %}{{ initial_config.title }}{% endblock %}
+{% block body %}
+<div class="container">
+    <header class="topbar">
+        <div class="title-area">
+            <h1 id="pageTitle" onclick="editTitle()">{{ initial_config.title }}</h1>
+            <span class="edit-hint">点击修改</span>
+            <span class="status-pill">登录后 {{ session_days }} 天免重复输入</span>
+        </div>
+        <div class="actions">
+            <button class="btn-primary" onclick="openModal('addModal')">➕ 添加网址</button>
+            <button class="btn-secondary" onclick="openJsonModal()">📝 编辑配置</button>
+            <button class="btn-secondary" onclick="exportConfig()">📤 导出配置</button>
+            <button class="btn-secondary" onclick="document.getElementById('fileInput').click()">📥 导入配置</button>
+            <button class="btn-danger" onclick="logout()">退出</button>
+            <input type="file" id="fileInput" accept=".json" onchange="importConfig(event)">
+        </div>
+    </header>
+
+    <div class="page-note">数据会实时保存到服务器端 JSON 文件中，结构和原始页面一致。</div>
+    <div class="nav-grid" id="navGrid"></div>
+</div>
+
+<div class="modal" id="addModal">
+    <div class="modal-content">
+        <div class="modal-title">添加导航网址</div>
+        <form id="navForm" onsubmit="saveNav(event)">
+            <div class="form-group">
+                <label for="navIcon">图标 (Emoji)</label>
+                <select id="navIcon">
+                    <option value="🌐">🌐 默认网页</option>
+                    <option value="🛠️">🛠️ 个人工具/开发</option>
+                    <option value="🏠">🏠 本地服务/智能家居</option>
+                    <option value="🎬">🎬 影视媒体/Jellyfin</option>
+                    <option value="📸">📸 相册管理/Immich</option>
+                    <option value="📂">📂 文件管理/网盘</option>
+                    <option value="📝">📝 笔记/知识库</option>
+                    <option value="💻">💻 终端/服务器</option>
+                    <option value="🤖">🤖 人工智能/AI</option>
+                    <option value="🎮">🎮 游戏娱乐</option>
+                    <option value="🔍">🔍 搜索引擎</option>
+                    <option value="📦">📦 容器/Docker</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label for="navName">网站名称 *</label>
+                <input type="text" id="navName" required placeholder="例如：本地路由器">
+            </div>
+            <div class="form-group">
+                <label for="navUrl">网站链接 (URL) *</label>
+                <input type="text" id="navUrl" required placeholder="例如：http://localhost:5000 或 https://">
+            </div>
+            <div class="form-group">
+                <label for="navDesc">网站描述</label>
+                <textarea id="navDesc" rows="2" placeholder="可输入该站点的用途或备注..."></textarea>
+            </div>
+            <div class="modal-buttons">
+                <button type="button" class="btn-secondary" onclick="closeModal('addModal')">取消</button>
+                <button type="submit" class="btn-primary">保存</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="modal" id="configModal">
+    <div class="modal-content">
+        <div class="modal-title">编辑 JSON 配置</div>
+        <form onsubmit="saveJsonConfig(event)">
+            <div class="form-group">
+                <label for="jsonRawText">配置规则 (修改后点击保存立即生效)：</label>
+                <textarea id="jsonRawText" class="json-textarea" rows="15" placeholder="请输入合法的 JSON 配置数据..."></textarea>
+            </div>
+            <div class="modal-buttons">
+                <button type="button" class="btn-secondary" onclick="closeModal('configModal')">取消</button>
+                <button type="submit" class="btn-primary">保存生效</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+    let config = {{ initial_config | tojson }};
+
+    function renderPage() {
+        document.getElementById('pageTitle').innerText = config.title || '我的本地导航';
+        document.title = config.title || '我的本地导航';
+
+        const grid = document.getElementById('navGrid');
+        grid.innerHTML = '';
+
+        if (!config.links || config.links.length === 0) {
+            grid.innerHTML = '<div style="grid-column: 1/-1; text-align: center; color: #666; padding: 40px;">还没有添加任何网址，点击右上角开始添加吧！</div>';
+            return;
+        }
+
+        config.links.forEach(item => {
+            let targetUrl = item.url;
+            if (!/^https?:\/\//i.test(targetUrl)) {
+                targetUrl = 'http://' + targetUrl;
+            }
+
+            const card = document.createElement('a');
+            card.className = 'nav-card';
+            card.href = targetUrl;
+            card.target = '_blank';
+            card.rel = 'noreferrer';
+            card.innerHTML = `
+                <div class="card-content">
+                    <div class="card-icon">${item.icon || '🌐'}</div>
+                    <div class="card-info">
+                        <div class="card-title">${item.name}</div>
+                        <div class="card-desc" title="${item.desc || ''}">${item.desc || '暂无描述'}</div>
+                    </div>
+                </div>
+                <div class="card-actions">
+                    <button class="btn-danger" onclick="deleteLink(event, ${item.id})">删除</button>
+                </div>
+            `;
+            grid.appendChild(card);
+        });
+    }
+
+    async function persistConfig() {
+        const response = await fetch('/api/config', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify(config)
+        });
+
+        const payload = await response.json();
+        if (response.status === 401) {
+            window.location.href = '/login';
+            throw new Error('登录已过期，请重新登录。');
+        }
+        if (!response.ok) {
+            throw new Error(payload.error || '保存失败');
+        }
+
+        config = payload;
+        renderPage();
+    }
+
+    function editTitle() {
+        const newTitle = prompt('请输入新的导航页标题：', config.title);
+        if (newTitle !== null && newTitle.trim() !== '') {
+            config.title = newTitle.trim();
+            persistConfig().catch(err => alert(err.message));
+        }
+    }
+
+    function openModal(id) {
+        document.getElementById(id).style.display = 'flex';
+    }
+
+    function closeModal(id) {
+        document.getElementById(id).style.display = 'none';
+        if (id === 'addModal') document.getElementById('navForm').reset();
+    }
+
+    function openJsonModal() {
+        document.getElementById('jsonRawText').value = JSON.stringify(config, null, 4);
+        openModal('configModal');
+    }
+
+    function saveJsonConfig(e) {
+        e.preventDefault();
+        const rawText = document.getElementById('jsonRawText').value;
+        try {
+            const parsed = JSON.parse(rawText);
+            if (parsed && typeof parsed === 'object' && 'title' in parsed && Array.isArray(parsed.links)) {
+                config = parsed;
+                persistConfig()
+                    .then(() => closeModal('configModal'))
+                    .catch(err => alert(err.message));
+            } else {
+                alert('保存失败：JSON 结构不规范，必须包含 "title" 字符串和 "links" 数组！');
+            }
+        } catch (err) {
+            alert('JSON 语法错误，请检查标点符号（例如：是否遗漏了逗号，或者使用了中文引号）。\n错误信息：' + err.message);
+        }
+    }
+
+    function saveNav(e) {
+        e.preventDefault();
+        const newLink = {
+            id: Date.now(),
+            icon: document.getElementById('navIcon').value,
+            name: document.getElementById('navName').value.trim(),
+            url: document.getElementById('navUrl').value.trim(),
+            desc: document.getElementById('navDesc').value.trim()
+        };
+
+        if (!config.links) config.links = [];
+        config.links.push(newLink);
+        persistConfig()
+            .then(() => closeModal('addModal'))
+            .catch(err => alert(err.message));
+    }
+
+    function deleteLink(e, id) {
+        e.preventDefault();
+        e.stopPropagation();
+        if (confirm('确定要删除这个网址吗？')) {
+            config.links = config.links.filter(item => item.id !== id);
+            persistConfig().catch(err => alert(err.message));
+        }
+    }
+
+    function exportConfig() {
+        const dataStr = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(config, null, 2));
+        const downloadAnchor = document.createElement('a');
+        downloadAnchor.setAttribute('href', dataStr);
+        const dateStr = new Date().toISOString().slice(0, 10);
+        downloadAnchor.setAttribute('download', `nav_config_${dateStr}.json`);
+        document.body.appendChild(downloadAnchor);
+        downloadAnchor.click();
+        downloadAnchor.remove();
+    }
+
+    function importConfig(e) {
+        const file = e.target.files[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = function(event) {
+            try {
+                const parsedConfig = JSON.parse(event.target.result);
+                if (parsedConfig.title && Array.isArray(parsedConfig.links)) {
+                    config = parsedConfig;
+                    persistConfig()
+                        .then(() => alert('配置导入成功！'))
+                        .catch(err => alert(err.message));
+                } else {
+                    alert('导入失败：JSON 配置文件格式不正确。');
+                }
+            } catch (err) {
+                alert('导入失败：无法解析该文件。');
+            }
+            document.getElementById('fileInput').value = '';
+        };
+        reader.readAsText(file);
+    }
+
+    function logout() {
+        fetch('/logout', { method: 'POST' }).then(() => {
+            window.location.href = '/login';
+        });
+    }
+
+    renderPage();
+</script>
+{% endblock %}

@@ -1,0 +1,7 @@
+{
+  "port": 5000,
+  "secret_key": "change-this-secret-key",
+  "login_password": "change-me",
+  "session_days": 30,
+  "data_file": "data/nav_config.json"
+}

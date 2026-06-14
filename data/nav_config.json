@@ -1,0 +1,40 @@
+{
+  "title": "我的本地导航",
+  "links": [
+    {
+      "id": 1781272143172,
+      "icon": "💻",
+      "name": "清洗打印",
+      "url": "https://yumprint.teda.qzz.io/",
+      "desc": "yum-cloud"
+    },
+    {
+      "id": 1781272265988,
+      "icon": "📝",
+      "name": "下订货单",
+      "url": "https://yumxiadan.teda.qzz.io/",
+      "desc": "那一个人用的"
+    },
+    {
+      "id": 1781272337908,
+      "icon": "🛠️",
+      "name": "方块打印",
+      "url": "https://yummetro.teda.qzz.io/",
+      "desc": "标准版本"
+    },
+    {
+      "id": 1781272391745,
+      "icon": "🌐",
+      "name": "方块打印",
+      "url": "https://yummetro.teda.qzz.io/",
+      "desc": "聋哑人专用"
+    },
+    {
+      "id": 1781272928352,
+      "icon": "📂",
+      "name": "任务列表",
+      "url": "https://yumprint.teda.qzz.io/",
+      "desc": "带完成反馈的todo list"
+    }
+  ]
+}

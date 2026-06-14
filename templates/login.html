@@ -1,0 +1,24 @@
+{% extends "layout.html" %}
+{% block title %}登录 - 我的导航页{% endblock %}
+{% block body %}
+<div class="login-shell">
+    <div class="login-card">
+        <h1>我的导航页</h1>
+        <div class="login-meta">请输入访问密码。登录后默认 30 天内无需重复输入。</div>
+        {% if error %}
+        <div class="login-error">{{ error }}</div>
+        {% endif %}
+        <form method="post" action="{{ url_for('login') }}">
+            <input type="hidden" name="next" value="{{ request.args.get('next', '') }}">
+            <div class="form-group">
+                <label for="password">访问密码</label>
+                <input id="password" name="password" type="password" autocomplete="current-password" required autofocus>
+            </div>
+            <div class="modal-buttons" style="margin-top: 6px;">
+                <button type="submit" class="btn-primary">登录</button>
+            </div>
+        </form>
+        <div class="login-footer">会话有效期：{{ session_days }} 天</div>
+    </div>
+</div>
+{% endblock %}
